@@ -1,3 +1,4 @@
+
 #include "logic.h"
 
 #include <mod/amlmod.h>
@@ -18,56 +19,95 @@
 namespace {
 MusicPlayer g_Music;
 
-CPlayerPed *Player() { return FindPlayerPed ? FindPlayerPed(-1) : nullptr; }
+CPlayerPed *Player() {
+    return FindPlayerPed ? FindPlayerPed(-1) : nullptr;
+}
+
+bool g_RagdollActive = false;
 
 const i16 weatherPresetIds[Logic::weatherPresetCount] = {
-    WEATHER_SUNNY_LA, WEATHER_EXTRASUNNY_LA, WEATHER_CLOUDY_LA,    WEATHER_SUNNY_SF,
-    WEATHER_RAINY_SF, WEATHER_FOGGY_SF,      WEATHER_SUNNY_DESERT, WEATHER_SANDSTORM_DESERT};
+    WEATHER_SUNNY_LA,
+    WEATHER_EXTRASUNNY_LA,
+    WEATHER_CLOUDY_LA,
+    WEATHER_SUNNY_SF,
+    WEATHER_RAINY_SF,
+    WEATHER_FOGGY_SF,
+    WEATHER_SUNNY_DESERT,
+    WEATHER_SANDSTORM_DESERT
+};
+
 } // namespace
 
 namespace Logic {
+
 std::string FindAsset(std::initializer_list<const char *> names) {
     if (!aml)
         return {};
+
     for (const char *dir : {aml->GetAndroidDataPath(), aml->GetConfigPath()}) {
         if (!dir)
             continue;
+
         for (const char *name : names) {
             std::string path = std::string(dir) + '/' + name;
+
             if (access(path.c_str(), R_OK) == 0)
                 return path;
         }
     }
+
     return {};
 }
 
-bool IsPlayerReady() { return Player() != nullptr; }
+bool IsPlayerReady() {
+    return Player() != nullptr;
+}
 
-bool IsGameMenuShowing() { return gMobileMenu.screenStack.Count() > 0 || gMobileMenu.pendingScreen; }
+bool IsGameMenuShowing() {
+    return gMobileMenu.screenStack.Count() > 0 || gMobileMenu.pendingScreen;
+}
 
-void SetTime(int hour, int minute) { CClock::SetGameClock(static_cast<u8>(hour), static_cast<u8>(minute), 0); }
+void SetTime(int hour, int minute) {
+    CClock::SetGameClock(
+        static_cast<u8>(hour),
+        static_cast<u8>(minute),
+        0
+    );
+}
 
 const char *const weatherPresetNames[weatherPresetCount] = {
-    "Sunny (LA)", "Extra Sunny (LA)", "Cloudy (LA)", "Sunny (SF)", "Rainy (SF)", "Foggy (SF)", "Desert", "Sandstorm"};
+    "Sunny (LA)",
+    "Extra Sunny (LA)",
+    "Cloudy (LA)",
+    "Sunny (SF)",
+    "Rainy (SF)",
+    "Foggy (SF)",
+    "Desert",
+    "Sandstorm"
+};
 
 void SetWeatherPreset(int index) {
     if (index >= 0 && index < weatherPresetCount)
         CWeather::ForceWeatherNow(weatherPresetIds[index]);
 }
 
-void RestoreWeather() { CWeather::ReleaseWeather(); }
+void RestoreWeather() {
+    CWeather::ReleaseWeather();
+}
 
 const char *TeleportToWaypoint() {
     CPlayerPed *player = Player();
+
     if (!player)
         return "Player not loaded";
 
-    // Scan radar blips for the player's map waypoint
     tRadarTrace *traces = CRadar::ms_RadarTrace;
     tRadarTrace *waypoint = nullptr;
+
     if (traces) {
         for (int i = 0; i < 250; ++i) {
-            if (traces[i].m_bInUse && traces[i].m_nBlipType == BLIP_COORD &&
+            if (traces[i].m_bInUse &&
+                traces[i].m_nBlipType == BLIP_COORD &&
                 traces[i].m_nRadarSprite == RADAR_SPRITE_WAYPOINT) {
                 waypoint = &traces[i];
                 break;
@@ -81,20 +121,30 @@ const char *TeleportToWaypoint() {
     CVector dest = waypoint->m_vecPos;
     dest.z = 1000.0f;
 
-    // Preload collision at destination
     CStreaming::LoadSceneCollision(dest);
     CStreaming::LoadScene(dest);
 
     bool found = false;
     CEntity *ground = nullptr;
-    float z = CWorld::FindGroundZFor3DCoord(dest.x, dest.y, dest.z, &found, &ground);
+
+    float z = CWorld::FindGroundZFor3DCoord(
+        dest.x,
+        dest.y,
+        dest.z,
+        &found,
+        &ground
+    );
+
     if (found && std::isfinite(z)) {
         dest.z = z + 1.5f;
     } else {
         dest.z = 20.0f;
     }
 
-    CVehicle *veh = FindPlayerVehicle ? FindPlayerVehicle(-1, false) : nullptr;
+    CVehicle *veh = FindPlayerVehicle
+        ? FindPlayerVehicle(-1, false)
+        : nullptr;
+
     if (veh) {
         dest.z += 1.0f;
         veh->Teleport(dest, false);
@@ -105,21 +155,47 @@ const char *TeleportToWaypoint() {
     return "Teleported to waypoint!";
 }
 
-MusicPlayer &Music() { return g_Music; }
+MusicPlayer &Music() {
+    return g_Music;
+}
 
 const char *PlayMusic(float volume, bool looping) {
     if (!g_Music.IsLoaded()) {
-        const std::string path = FindAsset({"music.mp3", "music.wav"});
+        const std::string path =
+            FindAsset({"music.mp3", "music.wav"});
+
         if (path.empty())
             return "Put music.mp3 or music.wav next to button.png";
+
         if (!g_Music.Load(path.c_str()))
             return "Can't play the music file";
+
         g_Music.SetVolume(volume);
         g_Music.SetLooping(looping);
     }
+
     g_Music.Play();
     return nullptr;
 }
 
-void Shutdown() { g_Music.Unload(); }
+// Ragdoll prototype state.
+// This currently stores the on/off state only.
+// It does not yet create articulated bone physics.
+
+bool IsRagdollActive() {
+    return g_RagdollActive;
+}
+
+void ToggleRagdoll() {
+    if (!Player())
+        return;
+
+    g_RagdollActive = !g_RagdollActive;
+}
+
+void Shutdown() {
+    g_RagdollActive = false;
+    g_Music.Unload();
+}
+
 } // namespace Logic
