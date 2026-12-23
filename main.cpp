@@ -1,3 +1,4 @@
+
 #include <mod/amlmod.h>
 #include <mod/logger.h>
 #include <mod/menu/menu.h>
@@ -10,14 +11,15 @@
 MYMOD(xavion.modtemplate, ModTemplate, 1.0, 0xavion)
 
 ON_MOD_LOAD() {
-    logger->SetTag("Mod Template");
-    logger->Info("Mod Template loading...");
+    logger->SetTag("GTA SA Ragdoll");
+    logger->Info("GTA SA Ragdoll loading...");
 
     ImGui_ImplRenderWare_Init(Gui::Draw);
     Menu::Init();
-    MenuDemo::Init("Mod Template");
+    MenuDemo::Init("GTA SA Ragdoll");
+
     Events::shutdownRwEvent += Gui::Shutdown;
     Events::shutdownRwEvent += Logic::Shutdown;
 
-    logger->Info("Mod Template loaded successfully");
+    logger->Info("GTA SA Ragdoll loaded");
 }
